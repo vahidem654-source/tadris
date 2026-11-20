@@ -38,7 +38,7 @@ body.nosd #sd{display:none}body.nosd main{margin-left:0}#sdo{display:none;positi
 </head>
 <body>
 <header>
-<b>🧑‍🏫 تخته تدریس <small style="font-weight:400;opacity:.75;font-size:.7em;background:#0002;border-radius:8px;padding:1px 7px">نسخه ۲۱</small></b>
+<b>🧑‍🏫 تخته تدریس <small style="font-weight:400;opacity:.75;font-size:.7em;background:#0002;border-radius:8px;padding:1px 7px">نسخه ۲۲</small></b>
 <a class="btn" href="index.html">← اسلاید</a>
 <button id="ins">⬇ نصب</button>
 <select id="pal" title="رنگ‌بندی برنامه"></select><button id="tg">🌓</button>
@@ -192,6 +192,7 @@ $('sc').oninput=()=>{sy=$('sc').value/1000*maxS();dirty=1};
 [['pen','✏️ قلم'],['page','📜 اسکرول'],['pan','✋ اسکرول با یک انگشت'],['touch','👆 نمایش لمس'],['eraser','🧽 پاک‌کن'],['line','╱ خط'],['rect','▭ مستطیل'],['ell','◯ دایره'],['tri','△ مثلث']].forEach(([t,l])=>{
  const b=document.createElement('button');b.textContent=l;b.dataset.t=t;
  b.onclick=()=>setTool(t);$('tools').append(b)});
+{const tb=$('tools').querySelector('[data-t=touch]'),br=$('bro');if(tb&&br){br.textContent='🧹 پاک‌کردن همه‌ی نوشته‌ها';tb.after(br)}}
 let prevTool='pen';
 function setTool(t){if(tool!='page'&&t=='page')prevTool=tool;tool=t;cv.style.cursor=t=='pan'?'grab':t=='touch'?'pointer':t=='page'?'default':'crosshair';cv.style.touchAction=t=='page'?'pan-y':'none';if(t=='page')toast2('حالت اسکرول: با انگشت روی تخته، صفحه را بالا و پایین ببر. برای نوشتن دوباره دکمه را بزن');
  document.querySelectorAll('#tools button').forEach(x=>x.className=x.dataset.t==t?'on':'');
