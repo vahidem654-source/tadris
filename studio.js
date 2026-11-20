@@ -40,13 +40,25 @@ var idb=null;
 function idbOpen(){return new Promise(function(res){try{var r=indexedDB.open('slidestudio',1);r.onupgradeneeded=function(){r.result.createObjectStore('k',{keyPath:'id'})};r.onsuccess=function(){res(r.result)};r.onerror=function(){res(null)}}catch(e){res(null)}})}
 function idbPut(v){if(!idb)return;try{var t=idb.transaction('k','readwrite');t.objectStore('k').put(v)}catch(e){}}
 function idbGet(id){return new Promise(function(res){if(!idb)return res(null);try{var g=idb.transaction('k').objectStore('k').get(id);g.onsuccess=function(){res(g.result||null)};g.onerror=function(){res(null)}}catch(e){res(null)}})}
-var svT=0;
+var svT=0,idbOk=false,touched=false;
+function idbDel(id){if(!idb)return;try{idb.transaction('k','readwrite').objectStore('k').delete(id)}catch(e){}}
+function idbSaveDeck(){if(idbOk&&touched)idbPut({id:'deck',D:D,i:i,u:1})}
 window.save=function(){
- clearTimeout(svT);svT=setTimeout(function(){idbPut({id:'deck',D:D,i:i})},700);
+ touched=true;clearTimeout(svT);svT=setTimeout(idbSaveDeck,700);
  try{localStorage.setItem('deck1',JSON.stringify(D.map(function(z){if(z.pg){var c=Object.assign({},z);delete c.pg;c.im=[];return c}return z})))}
  catch(e){try{localStorage.setItem('deck1',JSON.stringify(D.map(function(z){var c=Object.assign({},z);delete c.pg;c.im=[];return c})))}catch(e2){}}};
-idbOpen().then(function(d){idb=d;return idbGet('deck')}).then(function(r){if(r&&r.D&&r.D.length){D=r.D;i=Math.min(r.i||0,D.length-1);ui()}});
-document.addEventListener('visibilitychange',function(){if(document.hidden&&idb)idbPut({id:'deck',D:D,i:i})});window.addEventListener('pagehide',function(){if(idb)idbPut({id:'deck',D:D,i:i})});
+idbOpen().then(function(d){idb=d;return Promise.all([idbGet('deck'),idbGet('clip')])}).then(function(a){startAsk(a[0],a[1])});
+document.addEventListener('visibilitychange',function(){if(document.hidden)idbSaveDeck()});window.addEventListener('pagehide',idbSaveDeck);
+function startAsk(r,c){
+ var has=!!(r&&r.u&&r.D&&r.D.length);
+ if(!has&&!c){idbOk=true;return}
+ var fm=function(t){try{return new Date(t).toLocaleString('fa-IR',{dateStyle:'short',timeStyle:'short'})}catch(e){return''}};
+ var info=[];if(has)info.push('📑 ارائه‌ی نیمه‌کاره: '+fa(r.D.length)+' اسلاید');
+ if(c)info.push('🎬 آخرین کلیپ ساخته‌شده ('+fa((c.bl.size/1048576).toFixed(1))+' مگابایت، '+fm(c.t)+')');
+ var m=modal('<b>👋 کار قبلی‌ات پیدا شد</b><div style="line-height:2">'+info.join('<br>')+'</div><div>می‌خواهی ادامه بدهی یا از نو شروع کنی؟</div><div class="row"><button class="p" id="rs1">▶ ادامه‌ی کار قبلی</button><button id="rs2">🆕 شروع جدید</button>'+(c?'<button id="rs3">⬇ دریافت آخرین کلیپ</button>':'')+'</div>');
+ q$('#rs1',m).onclick=function(){if(has){D=r.D;i=Math.min(r.i||0,D.length-1)}if(c){lastClip=c.bl;showOut(c.bl,c.ext,1)}touched=has;idbOk=true;m.remove();ui();if(typeof thumbs=='function')thumbs();dirty=true};
+ q$('#rs2',m).onclick=function(){if(!confirm('کار قبلی (ارائه و آخرین کلیپ) پاک شود و از نو شروع کنی؟'))return;idbDel('deck');idbDel('clip');try{localStorage.removeItem('deck1')}catch(e){}D=[mk('عنوان ارائه','')];i=0;lastClip=null;touched=false;idbOk=true;m.remove();ui();dirty=true;toast('شروع تازه')};
+ if(c)q$('#rs3',m).onclick=function(){saveBlob(c.bl,'presentation-'+c.t+'.'+c.ext)};}
 
 /* ============ منبع فایل (PPTX / PDF) ============ */
 var pdfjs=null;
@@ -195,17 +207,18 @@ function pUp(e){if(live&&live.id===e.pointerId){var k=inkKey();if((live.t=='pen'
 cv.addEventListener('pointerup',pUp,true);cv.addEventListener('pointercancel',pUp,true);
 cv.addEventListener('touchmove',function(e){if(TL.tool!='none')e.preventDefault()},{passive:false});
 function buildTools(){var b=q$('#tl');b.innerHTML='<span style="font-size:13px;opacity:.8">ابزار حین ضبط:</span>'+
- [['scroll','✏️ قلم'],['hl','▮ هایلایت'],['line','╱ خط'],['rect','▭ مربع'],['circ','◯ دایره'],['tri','△ مثلث'],['touch','👆 فقط نشان‌دادن لمس'],['laser','🔴 لیزر']].map(function(a){return'<button data-t="'+a[0]+'">'+a[1]+'</button>'}).join('')+
+ [['scroll','✏️ قلم'],['hl','▮ هایلایت'],['line','╱ خط'],['rect','▭ مربع'],['circ','◯ دایره'],['tri','△ مثلث'],['touch','👆 فقط نشان‌دادن لمس'],['clearall','🧹 پاک‌کردن همه‌ی نوشته‌ها'],['laser','🔴 لیزر']].map(function(a){return'<button data-t="'+a[0]+'">'+a[1]+'</button>'}).join('')+
  '<input type="color" id="tcol" value="'+TL.color+'"><select id="tw"><option value="3">نازک</option><option value="6" selected>متوسط</option><option value="12">ضخیم</option></select><span style="font-size:13px">👆 رنگ لمس</span><input type="color" id="tcl2" value="'+TS.c+'"><input type="range" id="tsz2" min="10" max="70" value="'+TS.z+'" title="اندازه‌ی نشانگر لمس" style="width:90px"><button id="tun">↶</button><button id="tcl">🧹 پاک‌کردن خط‌های این اسلاید</button><span style="font-size:13px">🔍 زوم (با دو انگشت هم می‌شود):</span><button id="zin">＋</button><button id="zou">－</button><button id="zrs">⟲ بدون زوم</button>';
  function sync(){b.querySelectorAll('[data-t]').forEach(function(x){var sc=x.dataset.t=='scroll';x.classList.toggle('on',sc?TL.tool=='none':x.dataset.t==TL.tool);if(sc)x.textContent=TL.tool=='none'?'📜 اسکرول':'✏️ قلم'});cv.style.touchAction=TL.tool=='none'?'':'none';cv.style.cursor=TL.tool=='none'?'':'crosshair'}
  b.onclick=function(e){var t=e.target.closest('[data-t]');if(!t)return;var k=t.dataset.t;
+  if(k=='clearall'){q$('#tcl').click();return}
   if(k=='scroll'){if(TL.tool=='none')TL.tool=TL.last||'pen';else{TL.last=TL.tool;TL.tool='none'}}
   else if(TL.tool==k&&INKT[k]&&k!='pen')TL.tool='pen';else TL.tool=k;
   sync();dirty=true};
  q$('#tcol').oninput=function(e){TL.color=e.target.value};
  var svTS=function(){try{localStorage.ss_ts=JSON.stringify(TS)}catch(x){}};q$('#tcl2').oninput=function(e){TS.c=e.target.value;svTS();dirty=true};q$('#tsz2').oninput=function(e){TS.z=+e.target.value;svTS();dirty=true};q$('#tw').onchange=function(e){TL.w=+e.target.value};
  q$('#tun').onclick=function(){var l=INK[inkKey()];if(l&&l.length){l.pop();dirty=true}};
- q$('#tcl').onclick=function(){INK[inkKey()]=[];dirty=true};
+ q$('#tcl').onclick=function(){INK[inkKey()]=[];dirty=true};q$('#tcl').style.display='none';
  q$('#zin').onclick=function(){zoomBy(1.4)};q$('#zou').onclick=function(){zoomBy(1/1.4)};q$('#zrs').onclick=zoomReset;sync()}
 buildTools();
 var _ui=window.ui;
@@ -265,8 +278,9 @@ q$('#as').onclick=audioDlg;
 /* ============ ضبط ============ */
 var chunks=[],rtm=null,curMic=null,recT0=0,recAcc=0;
 var lastClip=null;
-function showOut(bl,ext){
- lastClip=bl;var u=URL.createObjectURL(bl);
+function showOut(bl,ext,noSave){
+ if(!noSave&&idb)idbPut({id:'clip',bl:bl,ext:ext,t:Date.now()});
+ lastClip=bl;if(!noSave)setTimeout(function(){try{saveBlob(bl,'presentation-'+Date.now()+'.'+ext)}catch(e){}},400);var u=URL.createObjectURL(bl);
  q$('#out').innerHTML='<video controls playsinline src="'+u+'"></video><div class="bar"><button id="sv2" class="p">💾 ذخیره '+ext.toUpperCase()+' ('+(bl.size/1048576).toFixed(1)+' MB)</button><button id="om">🎵 آهنگ/صدا روی این کلیپ…</button></div>'+(ext=='webm'?'<p>این مرورگر mp4 نمی‌دهد و خروجی webm شد؛ برای mp4 از Chrome یا Safari جدید استفاده کن.</p>':'');
  q$('#sv2').onclick=function(){saveBlob(bl,'presentation-'+Date.now()+'.'+ext)};q$('#om').onclick=toolsMenu}
 async function countdown(){var c=q$('#cdn');if(!c){c=document.createElement('div');c.id='cdn';document.body.appendChild(c)}c.style.display='flex';for(var n=3;n>0;n--){c.textContent=fa(n);await wait(800)}c.style.display='none'}
@@ -419,7 +433,7 @@ async function mixClip(clip,mus,vol,fade,say){
  frame();
  return{cancel:function(){cancelled=true;if(endNow)endNow()},done:(async function(){
   await new Promise(function(res){v.onended=res;endNow=function(){v.pause();res()}});cancelAnimationFrame(rf);r.stop();await stopped;try{ms.stop()}catch(e){}ac.close();URL.revokeObjectURL(url);
-  if(cancelled)throw new Error('لغو شد');var ext=extOf(mt),bl=new Blob(ch,{type:'video/'+ext});showOut(bl,ext);saveBlob(bl,'clip-music-'+Date.now()+'.'+ext)})()}}
+  if(cancelled)throw new Error('لغو شد');var ext=extOf(mt),bl=new Blob(ch,{type:'video/'+ext});showOut(bl,ext)})()}}
 function musicDlg(){
  if(Rc||BUSYREC){toast('اول ضبط جاری را تمام کن');return}
  var o=modal('<b>🎵 آهنگ پس‌زمینه برای یک کلیپ آماده</b>'+
@@ -659,7 +673,7 @@ function touchSet(){var o=modal('<b>👆 رنگ و اندازه‌ی نشانگ�
  var css=document.createElement('style');css.textContent='#fp{display:none;position:fixed;left:4px;top:50%;transform:translateY(-50%);z-index:40;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;max-height:96vh;overflow-y:auto;opacity:.96}#fp button{width:46px;height:46px;padding:0;font-size:20px;line-height:1}#fp button.on{background:var(--acc);color:var(--bg)}#fp #ft{font-size:11px;text-align:center;direction:ltr;min-height:14px}body.big #fp{display:flex}body.big main{margin-left:62px}body.big{overflow-y:auto}body.big .bar{display:none}body.big #out .bar,body.big #vob{display:flex}';
  document.head.appendChild(css);
  var f=document.createElement('div');f.id='fp';
- f.innerHTML='<button data-f="rec" title="شروع/توقف ضبط">●</button><div id="ft"></div><button data-f="ps" title="مکث" hidden>⏸</button><button data-f="zi" title="زوم بیشتر">🔍＋</button><button data-f="zo" title="زوم کمتر">🔍－</button><button data-f="zr" title="بدون زوم">⟲</button><button data-f="scroll" title="روشن: اسکرول — خاموش: قلم">✏️</button><button data-f="touch" title="فقط نشان‌دادن لمس">👆</button><button data-f="laser" title="لیزر">🔴</button><button data-f="un" title="برگردان آخرین خط">↶</button><button data-f="cl" title="پاک‌کردن خط‌ها">🧹</button><button data-f="pv" title="اسلاید قبلی">▲</button><button data-f="nx" title="اسلاید بعدی">▼</button><button data-f="tset" title="رنگ و اندازه‌ی نشانگر لمس">🎨</button><button data-f="tools" title="ابزارها">🧰</button><button data-f="exit" title="کوچک‌کردن">⮌</button>';
+ f.innerHTML='<button data-f="rec" title="شروع/توقف ضبط">●</button><div id="ft"></div><button data-f="ps" title="مکث" hidden>⏸</button><button data-f="zi" title="زوم بیشتر">🔍＋</button><button data-f="zo" title="زوم کمتر">🔍－</button><button data-f="zr" title="بدون زوم">⟲</button><button data-f="scroll" title="روشن: اسکرول — خاموش: قلم">✏️</button><button data-f="touch" title="فقط نشان‌دادن لمس">👆</button><button data-f="cl" title="پاک‌کردن همه‌ی نوشته‌ها (با ↶ برمی‌گردد)">🧹</button><button data-f="laser" title="لیزر">🔴</button><button data-f="un" title="برگردان آخرین خط">↶</button><button data-f="pv" title="اسلاید قبلی">▲</button><button data-f="nx" title="اسلاید بعدی">▼</button><button data-f="tset" title="رنگ و اندازه‌ی نشانگر لمس">🎨</button><button data-f="tools" title="ابزارها">🧰</button><button data-f="exit" title="کوچک‌کردن">⮌</button>';
  document.body.appendChild(f);
  f.onclick=function(e){var b=e.target.closest('[data-f]');if(!b)return;var k=b.dataset.f;
   if(k=='rec')q$('#rec').click();else if(k=='ps')q$('#ps2').click();else if(k=='un')q$('#tun').click();else if(k=='cl')q$('#tcl').click();

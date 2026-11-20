@@ -38,7 +38,7 @@ body.nosd #sd{display:none}body.nosd main{margin-left:0}#sdo{display:none;positi
 </head>
 <body>
 <header>
-<b>🧑‍🏫 تخته تدریس <small style="font-weight:400;opacity:.75;font-size:.7em;background:#0002;border-radius:8px;padding:1px 7px">نسخه ۱۹</small></b>
+<b>🧑‍🏫 تخته تدریس <small style="font-weight:400;opacity:.75;font-size:.7em;background:#0002;border-radius:8px;padding:1px 7px">نسخه ۲۱</small></b>
 <a class="btn" href="index.html">← اسلاید</a>
 <button id="ins">⬇ نصب</button>
 <select id="pal" title="رنگ‌بندی برنامه"></select><button id="tg">🌓</button>
@@ -144,7 +144,7 @@ function draw(){
  X.setTransform(s,0,0,s,0,0);X.fillStyle=dk?'#14100c':'#e9dfcb';X.fillRect(0,0,W,H);
  X.save();X.translate(ox(),-sy*zm);X.scale(zm,zm);
  pg.forEach(p=>{
-  if(p.y+p.h<sy-H||p.y>sy+H/zm+H){if(p.bgc&&(p.y+p.h<sy-H*3||p.y>sy+H*4))p.bgc=null;return}
+  if(p.y+p.h<sy-H||p.y>sy+H/zm+H){if(p.bgc&&!p.im&&(p.y+p.h<sy-H*3||p.y>sy+H*4))p.bgc=null;return}
   if(p.y+p.h<sy||p.y>sy+H/zm)return;
   X.fillStyle=dk?'#2a1f17':'#fffaf0';X.fillRect(0,p.y,W,p.h);
   if(p.d)bgpdf(p);if(p.bgc)X.drawImage(p.bgc,0,p.y,W,p.h);
@@ -259,7 +259,7 @@ $('pi').onchange=async e=>{
  try{
   $('pn').textContent='در حال بارگذاری...';
   if(!window._pj){window._pj=await import('./pdf.min.mjs');_pj.GlobalWorkerOptions.workerSrc='./pdf.worker.min.mjs'}
-  const d=await _pj.getDocument({data:await f.arrayBuffer(),wasmUrl:'./'}).promise;
+  const _buf=await f.arrayBuffer(),d=await _pj.getDocument({data:_buf.slice(0),wasmUrl:'./'}).promise;d._id='d'+Date.now()+Math.random().toString(36).slice(2,6);window.bDocBuf&&bDocBuf(d._id,_buf);
   if(pg.length==1&&!acts.length&&!pg[0].v&&!pg[0].d)pg=[];
   const first=pg.length;
   for(let n=1;n<=Math.min(d.numPages,300);n++){const g=await d.getPage(n),v=g.getViewport({scale:1});pg.push({h:Math.round(W*v.height/v.width),d,n})}
@@ -294,6 +294,7 @@ async function rec(){
  Rc.onstop=()=>{
   clearInterval(tmr);ms.disconnect();mic.getTracks().forEach(t=>t.stop());Rc=null;
   const ext=mt.includes('mp4')?'mp4':'webm',bl=new Blob(ch,{type:'video/'+ext}),u=URL.createObjectURL(bl);
+  window.bClip&&bClip(bl,ext);setTimeout(()=>{try{const a=document.createElement('a');a.href=u;a.download='lesson-'+Date.now()+'.'+ext;document.body.append(a);a.click();a.remove()}catch(e){}},400);
   $('out').innerHTML='<video controls playsinline src="'+u+'"></video><div class="tb"><button id="sv" class="p">💾 ذخیره '+ext.toUpperCase()+' ('+(bl.size/1048576).toFixed(1)+' MB)</button></div>'+(ext=='webm'?'<p>این مرورگر mp4 نمی‌دهد و خروجی webm شد.</p>':'');
   $('sv').onclick=async()=>{
    try{const d=window.claude&&await window.claude.use('downloads');
@@ -327,6 +328,55 @@ $('ins').onclick=()=>{if(dp)dp.prompt();else alert('Chrome/Edge: منو ← Inst
 addEventListener('beforeunload',e=>{if(acts.length||Rc){e.preventDefault();e.returnValue=''}});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 size();
+
+/* ===== ذخیره‌ی خودکار تخته + پرسش هنگام ورود ===== */
+(function(){
+let db=null,ok=false,lastSig='';const DBUF={},savedDoc={};
+const open=()=>new Promise(res=>{try{const r=indexedDB.open('slidestudio',1);r.onupgradeneeded=()=>{r.result.createObjectStore('k',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});
+const put=v=>{if(!db)return;try{db.transaction('k','readwrite').objectStore('k').put(v)}catch(e){}};
+const del=id=>{if(!db)return;try{db.transaction('k','readwrite').objectStore('k').delete(id)}catch(e){}};
+const get=id=>new Promise(res=>{if(!db)return res(null);try{const g=db.transaction('k').objectStore('k').get(id);g.onsuccess=()=>res(g.result||null);g.onerror=()=>res(null)}catch(e){res(null)}});
+const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
+const isWork=()=>acts.length>0||pg.length>1||!!(pg[0]&&(pg[0].d||pg[0].im));
+window.bDocBuf=(id,buf)=>{DBUF[id]=buf};
+window.bClip=(bl,ext)=>put({id:'bclip',bl,ext,t:Date.now()});
+function snap(){
+ const pages=pg.map(p=>{if(p.d&&p.d._id)return{h:p.h,n:p.n,did:p.d._id};if(p.im&&p.bgc){if(!p._du)p._du=p.bgc.toDataURL('image/jpeg',.85);return{h:p.h,du:p._du}}return{h:p.h}});
+ return{id:'board',pages,acts:JSON.parse(JSON.stringify(acts)),sy,u:isWork()?1:0}}
+function tick(){
+ if(!ok)return;
+ const la=acts[acts.length-1],sig=pg.map(p=>p.h+':'+(p.n||'')+(p.im?'i':'')).join(',')+'|'+acts.length+'|'+(la?(la.p||la.a).length:0);
+ if(sig===lastSig)return;lastSig=sig;
+ pg.forEach(p=>{const id=p.d&&p.d._id;if(id&&DBUF[id]&&!savedDoc[id]){savedDoc[id]=1;put({id:'bdoc-'+id,buf:DBUF[id]})}});
+ put(snap())}
+setInterval(tick,2500);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)tick()});addEventListener('pagehide',tick);
+async function restore(r){
+ const dd={};
+ for(const pgi of r.pages)if(pgi.did&&!dd[pgi.did]){const rec=await get('bdoc-'+pgi.did);if(!rec)continue;
+  if(!window._pj){window._pj=await import('./pdf.min.mjs');_pj.GlobalWorkerOptions.workerSrc='./pdf.worker.min.mjs'}
+  try{const d=await _pj.getDocument({data:rec.buf.slice(0),wasmUrl:'./'}).promise;d._id=pgi.did;dd[pgi.did]=d;DBUF[pgi.did]=rec.buf;savedDoc[pgi.did]=1}catch(e){}}
+ const np=[];
+ for(const pgi of r.pages){
+  if(pgi.did){if(dd[pgi.did])np.push({h:pgi.h,d:dd[pgi.did],n:pgi.n});else np.push({h:pgi.h})}
+  else if(pgi.du){const im=new Image();await new Promise(res=>{im.onload=res;im.onerror=res;im.src=pgi.du});const c=document.createElement('canvas');c.width=im.naturalWidth||W;c.height=im.naturalHeight||pgi.h;c.getContext('2d').drawImage(im,0,0);np.push({h:pgi.h,bgc:c,im:1,_du:pgi.du})}
+  else np.push({h:pgi.h})}
+ pg=np.length?np:[{h:720}];acts=r.acts||[];rdo=[];lastClear=null;px=0;lay();rebuild();sy=Math.min(r.sy||0,maxS());dirty=1;ui()}
+function showClip(c){$('out').innerHTML='<video controls playsinline src="'+URL.createObjectURL(c.bl)+'"></video><div class="tb"><button id="sv3" class="p">💾 ذخیره '+c.ext.toUpperCase()+' ('+(c.bl.size/1048576).toFixed(1)+' MB)</button></div>';
+ $('sv3').onclick=()=>dlClip(c)}
+function dlClip(c){const a=document.createElement('a');a.href=URL.createObjectURL(c.bl);a.download='lesson-'+c.t+'.'+c.ext;document.body.append(a);a.click();setTimeout(()=>{a.remove()},5000)}
+function ask(r,c){
+ const has=!!(r&&r.u&&r.pages&&r.pages.length),fm=t=>{try{return new Date(t).toLocaleString('fa-IR',{dateStyle:'short',timeStyle:'short'})}catch(e){return''}};
+ const info=[];if(has)info.push('🖍 تخته‌ی نیمه‌کاره: '+fa(r.pages.length)+' صفحه و '+fa((r.acts||[]).length)+' نوشته');
+ if(c)info.push('🎬 آخرین کلیپ ساخته‌شده ('+fa((c.bl.size/1048576).toFixed(1))+' مگابایت، '+fm(c.t)+')');
+ const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:99;background:#000b;display:flex;align-items:center;justify-content:center;padding:12px;direction:rtl';
+ o.innerHTML='<div style="background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:16px;max-width:420px;width:100%;display:flex;flex-direction:column;gap:10px;line-height:1.9"><b>👋 کار قبلی‌ات پیدا شد</b><div>'+info.join('<br>')+'</div><div>می‌خواهی ادامه بدهی یا از نو شروع کنی؟</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="p" id="bs1">▶ ادامه‌ی کار قبلی</button><button id="bs2">🆕 شروع جدید</button>'+(c?'<button id="bs3">⬇ دریافت آخرین کلیپ</button>':'')+'</div></div>';
+ document.body.appendChild(o);const q=id=>o.querySelector('#'+id);
+ q('bs1').onclick=async()=>{q('bs1').disabled=true;q('bs1').textContent='در حال بازیابی…';try{if(has)await restore(r);if(c)showClip(c)}catch(e){console.error(e)}ok=true;lastSig='';o.remove()};
+ q('bs2').onclick=()=>{if(!confirm('کار قبلی (تخته و آخرین کلیپ) پاک شود و از نو شروع کنی؟'))return;del('board');del('bclip');pg.forEach(p=>{if(p.id)del('bdoc-'+p.id)});ok=true;lastSig='';o.remove();toast2('شروع تازه')};
+ if(c)q('bs3').onclick=()=>dlClip(c)}
+open().then(async d=>{db=d;const[r,c]=await Promise.all([get('board'),get('bclip')]);if((r&&r.u)||c)ask(r,c);else ok=true});
+})();
 </script>
 </body>
 </html>
