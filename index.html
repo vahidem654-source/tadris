@@ -45,7 +45,7 @@ video{width:100%;border-radius:12px;margin-top:8px}
 </head>
 <body>
 <header>
-<b>🎞 استودیو اسلاید <small style="font-weight:400;opacity:.75;font-size:.7em;background:#0002;border-radius:8px;padding:1px 7px">نسخه ۲۳ <span class="ofl"></span></small></b>
+<b>🎞 استودیو اسلاید <small style="font-weight:400;opacity:.75;font-size:.7em;background:#0002;border-radius:8px;padding:1px 7px">نسخه ۲۴ <span class="ofl"></span></small></b>
 <a class="btn" href="board.html">🧑‍🏫 تخته تدریس</a>
 <label class="btn">📂 ورود PPTX / PDF<input id="imp" type="file" multiple accept="image/*,.pptx,.ppsx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden></label><button id="hdel" title="حذف همه‌ی اسلایدها (با برگردان قابل پس‌گرفتن)">🗑 حذف ارائه</button>
 <button id="tl_" class="p">🧰 ابزارها</button>
@@ -329,8 +329,8 @@ async function rec(){
  $('rec').textContent='■ توقف ضبط';$('rec').className='r'}
 $('rec').onclick=rec;
 
-if('serviceWorker' in navigator){const mark=async()=>{try{const ks=await caches.keys();const k=ks.find(x=>x.startsWith('slide-'));if(!k)return;const n=(await (await caches.open(k)).keys()).length;document.querySelectorAll('.ofl').forEach(el=>{el.textContent=(n>=14&&navigator.serviceWorker.controller)?'• ✅ آفلاین آماده':'• ⏳ ذخیره برای آفلاین…'})}catch(e){}};
-navigator.serviceWorker.register('./sw.js').then(()=>{mark();setTimeout(mark,3000);setTimeout(mark,10000)}).catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>setTimeout(mark,1500));try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}
+if('serviceWorker' in navigator){const mark=async()=>{try{const ks=await caches.keys();const k=ks.find(x=>x.startsWith('slide-'));if(!k)return;const cc=await caches.open(k);const need=['./','./index.html','./board.html','./studio.js','./pptx.js','./jszip.min.js','./pdf.min.mjs','./pdf.worker.min.mjs','./manifest.webmanifest'];let ok=true;for(const u of need){if(!(await cc.match(u)))ok=false}document.querySelectorAll('.ofl').forEach(el=>{el.textContent=(ok&&navigator.serviceWorker.controller)?'• ✅ آفلاین آماده':'• ⏳ ذخیره برای آفلاین…'})}catch(e){}};
+navigator.serviceWorker.register('./sw.js').then(()=>{mark();setTimeout(mark,3000);setTimeout(mark,10000);setTimeout(mark,25000)}).catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>setTimeout(mark,1500));try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e});
 $('ins').onclick=()=>{if(dp){dp.prompt()}else alert('اندروید/کامپیوتر (Chrome/Edge): از منوی مرورگر «Install app» یا «Add to Home screen».\nآیفون (Safari): دکمهٔ Share ← Add to Home Screen.')};
 
